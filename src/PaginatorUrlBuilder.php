@@ -82,15 +82,33 @@ final readonly class PaginatorUrlBuilder
 
     private function buildUrl(int $offset, int $limit): string
     {
-        parse_str($this->baseUri->getQuery(), $params);
+        $updates = [$this->offsetParam => $offset === 0 ? null : $offset, $this->limitParam => $limit];
+        $query = $this->baseUri->getQuery();
+        $parts = [];
 
-        if ($offset === 0) unset($params[$this->offsetParam]);
-        else $params[$this->offsetParam] = $offset;
+        foreach ($query === '' ? [] : explode('&', $query) as $part) {
+            $name = urldecode(explode('=', $part, 2)[0]);
+            if (!array_key_exists($name, $updates)) {
+                // Existing array-shaped page controls are replaced by their scalar value.
+                $base = str_ends_with($name, ']') ? strstr($name, '[', true) : false;
+                if ($base === false || !array_key_exists($base, $updates)) {
+                    $parts[] = $part;
+                    continue;
+                }
+                $name = $base;
+            }
 
-        $params[$this->limitParam] = $limit;
+            if ($updates[$name] !== null) {
+                $parts[] = rawurlencode($name) . '=' . $updates[$name];
+                $updates[$name] = null;
+            }
+        }
+        foreach ($updates as $name => $value) {
+            if ($value !== null) {
+                $parts[] = rawurlencode((string) $name) . '=' . $value;
+            }
+        }
 
-        $query = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-
-        return (string) $this->baseUri->withQuery($query);
+        return (string) $this->baseUri->withQuery(implode('&', $parts));
     }
 }
