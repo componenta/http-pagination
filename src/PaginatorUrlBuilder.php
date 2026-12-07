@@ -84,6 +84,13 @@ final readonly class PaginatorUrlBuilder
     {
         $updates = [$this->offsetParam => $offset === 0 ? null : $offset, $this->limitParam => $limit];
         $query = $this->baseUri->getQuery();
+        if (
+            str_contains($query, ';')
+            && function_exists('ini_get')
+            && str_contains((string) ini_get('arg_separator.input'), ';')
+        ) {
+            $query = str_replace(';', '&', $query);
+        }
         $parts = [];
 
         foreach ($query === '' ? [] : explode('&', $query) as $part) {

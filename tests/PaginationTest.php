@@ -7,6 +7,7 @@ use Componenta\Http\ResourcePaginator;
 use Componenta\Stdlib\Paginator;
 use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Uri;
+use Symfony\Component\Process\Process;
 
 it('builds links without dropping unrelated query parameters or mutating the request', function (): void {
     $request = new ServerRequest('GET', 'https://example.test/items?sort=name%20asc&offset=10&limit=10');
@@ -30,6 +31,41 @@ it('preserves duplicate filters and encoded query keys when rewriting the page c
         'https://example.test/items?tag=a&tag=b&view.mode=full&flag&limit=10#results',
     );
 });
+
+it('follows PHP query separators when changing page controls', function (string $separators, array $expected): void {
+    // PHP configures arg_separator.input when the process starts.
+    $probe = <<<'PHP'
+        require 'vendor/autoload.php';
+
+        $queries = [
+            'category=history%3Bfiction;offset=10&limit=5',
+            'offset=10;category=books&limit=5',
+        ];
+        $results = [];
+
+        foreach ($queries as $query) {
+            $uri = new Nyholm\Psr7\Uri('/items?' . $query);
+            $builder = new Componenta\Http\PaginatorUrlBuilder($uri);
+            parse_str((string) parse_url($builder->pageUrl(1, 5), PHP_URL_QUERY), $parameters);
+            $results[] = $parameters;
+        }
+
+        echo json_encode($results, JSON_THROW_ON_ERROR);
+        PHP;
+
+    $process = new Process([PHP_BINARY, '-d', "arg_separator.input=$separators", '-r', $probe], dirname(__DIR__));
+
+    expect(json_decode($process->mustRun()->getOutput(), true, flags: JSON_THROW_ON_ERROR))->toBe($expected);
+})->with([
+    'ampersand' => ['&', [
+        ['category' => 'history;fiction;offset=10', 'limit' => '5'],
+        ['limit' => '5'],
+    ]],
+    'ampersand and semicolon' => ['&;', [
+        ['category' => 'history;fiction', 'limit' => '5'],
+        ['category' => 'books', 'limit' => '5'],
+    ]],
+]);
 
 it('uses copied custom page controls and replaces their old array forms without rewriting filters', function (): void {
     $links = new PaginatorUrlBuilder(new Uri('/old'), offsetParam: 'skip', limitParam: 'take');
