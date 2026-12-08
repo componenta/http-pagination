@@ -26,6 +26,6 @@
     }
   },
   "scripts": {
-    "test": "@php vendor/bin/pest tests"
+    "test": "@php vendor/bin/pest --configuration phpunit.xml.dist"
   }
 }
