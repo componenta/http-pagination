@@ -21,7 +21,7 @@ class ResourcePaginator implements Arrayable
     protected PaginatorUrlBuilder $urlBuilder;
 
     /**
-     * @param PaginatorInterface $paginator The paginator instance containing results and metadata
+     * @param PaginatorInterface<mixed> $paginator The paginator instance containing results and metadata
      * @param UriInterface $baseUri The base URI for generating prev/next URLs
      * @param string[] $fields Fields to include in the output. Defaults to standard pagination fields
      */

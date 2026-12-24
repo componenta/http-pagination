@@ -65,6 +65,8 @@ Unknown field names are included with `null` values because `ResourcePaginator` 
 
 `PaginatorUrlBuilder` throws `InvalidArgumentException` when the offset or limit parameter name is empty, or when both parameter names are the same. Page and limit values passed to `pageUrl()` are normalized to at least `1`.
 
+`pageUrl()` throws `OverflowException` if `(page - 1) * limit` exceeds `PHP_INT_MAX`. The first page omits the offset. The builder replaces existing page controls even when their decoded names start with spaces. It respects `&`, `;` or both in PHP's `arg_separator.input` and preserves repeated filters.
+
 ## Related Packages
 
 - [`componenta/paginator`](../paginator/README.md) provides the paginator value object.

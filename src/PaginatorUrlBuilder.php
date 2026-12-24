@@ -44,6 +44,7 @@ final readonly class PaginatorUrlBuilder
         return new self($request->getUri(), defaultLimit: $defaultLimit);
     }
 
+    /** @param PaginatorInterface<mixed> $paginator */
     public function nextUrl(PaginatorInterface $paginator): ?string
     {
         $offset = $paginator->nextOffset;
@@ -53,6 +54,7 @@ final readonly class PaginatorUrlBuilder
             : null;
     }
 
+    /** @param PaginatorInterface<mixed> $paginator */
     public function prevUrl(PaginatorInterface $paginator): ?string
     {
         $offset = $paginator->prevOffset;
@@ -62,10 +64,14 @@ final readonly class PaginatorUrlBuilder
             : null;
     }
 
+    /** @throws \OverflowException If the requested page offset exceeds PHP_INT_MAX. */
     public function pageUrl(int $page, int $limit): string
     {
         $page  = max(1, $page);
         $limit = max(1, $limit);
+        if ($page - 1 > intdiv(PHP_INT_MAX, $limit)) {
+            throw new \OverflowException('The page offset exceeds PHP_INT_MAX.');
+        }
 
         return $this->buildUrl(($page - 1) * $limit, $limit);
     }
@@ -84,17 +90,21 @@ final readonly class PaginatorUrlBuilder
     {
         $updates = [$this->offsetParam => $offset === 0 ? null : $offset, $this->limitParam => $limit];
         $query = $this->baseUri->getQuery();
-        if (
-            str_contains($query, ';')
-            && function_exists('ini_get')
-            && str_contains((string) ini_get('arg_separator.input'), ';')
-        ) {
+        $separators = function_exists('ini_get') ? (string) ini_get('arg_separator.input') : '&';
+        $separator = '&';
+        if (str_contains($separators, ';') && !str_contains($separators, '&')) {
+            $separator = ';';
+        } elseif (str_contains($separators, ';')) {
             $query = str_replace(';', '&', $query);
         }
         $parts = [];
 
-        foreach ($query === '' ? [] : explode('&', $query) as $part) {
+        foreach ($query === '' ? [] : explode($separator, $query) as $part) {
             $name = urldecode(explode('=', $part, 2)[0]);
+            // PHP discards leading spaces when parsing query parameter names.
+            if (!array_key_exists($name, $updates)) {
+                $name = ltrim($name, ' ');
+            }
             if (!array_key_exists($name, $updates)) {
                 // Existing array-shaped page controls are replaced by their scalar value.
                 $base = str_ends_with($name, ']') ? strstr($name, '[', true) : false;
@@ -116,6 +126,6 @@ final readonly class PaginatorUrlBuilder
             }
         }
 
-        return (string) $this->baseUri->withQuery(implode('&', $parts));
+        return (string) $this->baseUri->withQuery(implode($separator, $parts));
     }
 }

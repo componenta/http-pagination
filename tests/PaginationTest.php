@@ -9,6 +9,24 @@ use Nyholm\Psr7\ServerRequest;
 use Nyholm\Psr7\Uri;
 use Symfony\Component\Process\Process;
 
+it('rejects page offsets that cannot be represented as integers', function (): void {
+    $links = new PaginatorUrlBuilder(new Uri('/items'));
+    $last = intdiv(PHP_INT_MAX, 2) + 1;
+
+    expect($links->pageUrl($last, 2))->toBe('/items?offset=' . (PHP_INT_MAX - 1) . '&limit=2')
+        ->and($links->pageUrl(2, PHP_INT_MAX))->toBe('/items?offset=' . PHP_INT_MAX . '&limit=' . PHP_INT_MAX)
+        ->and(fn () => $links->pageUrl($last + 1, 2))->toThrow(OverflowException::class);
+});
+
+it('removes page controls with leading spaces decoded by PHP', function (): void {
+    $links = new PaginatorUrlBuilder(new Uri('/items?offset=9&limit=7&%20offset=8&+limit%5B%5D=6&sort=desc'));
+    $first = $links->pageUrl(1, 2);
+    parse_str((string) parse_url($first, PHP_URL_QUERY), $params);
+
+    expect($params)->toBe(['limit' => '2', 'sort' => 'desc'])
+        ->and($links->pageUrl(3, 2))->toBe('/items?offset=4&limit=2&sort=desc');
+});
+
 it('builds links without dropping unrelated query parameters or mutating the request', function (): void {
     $request = new ServerRequest('GET', 'https://example.test/items?sort=name%20asc&offset=10&limit=10');
     $links = PaginatorUrlBuilder::fromRequest($request);
@@ -64,6 +82,10 @@ it('follows PHP query separators when changing page controls', function (string 
     'ampersand and semicolon' => ['&;', [
         ['category' => 'history;fiction', 'limit' => '5'],
         ['category' => 'books', 'limit' => '5'],
+    ]],
+    'semicolon' => [';', [
+        ['category' => 'history;fiction', 'limit' => '5'],
+        ['category' => 'books&limit=5', 'limit' => '5'],
     ]],
 ]);
 
