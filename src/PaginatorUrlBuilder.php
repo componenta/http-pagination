@@ -8,6 +8,12 @@ use Componenta\Stdlib\PaginatorInterface;
 use Psr\Http\Message\UriInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
+use function implode;
+use function max;
+use function str_contains;
+use function str_replace;
+use function strstr;
+
 final readonly class PaginatorUrlBuilder
 {
     private int $limit;
